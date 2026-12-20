@@ -53,15 +53,22 @@ def install(root):
             x = safe(root, folder / (label + suffix))
             if x.exists() and not x.read_text(encoding="utf8").startswith(MARK):
                 raise ValueError(f"保留已有文件 {x}")
-    files = [HERE / "study.py", *sorted((HERE / "guides").glob("*.md"))]
-    if len(files) < 3:
+    files = [HERE / "study.py", HERE / "intake.py", *sorted((HERE / "guides").glob("*.md"))]
+    if len(files) < 6:
         raise ValueError("缺少 guides 规则")
     for f in files:
         target = safe(root, dst / f.relative_to(HERE))
         if target.exists() and target.read_bytes() != f.read_bytes():
+            if f.name == "study.py" and digest(target) == "ec98b55f148f685f09a7c75315c191937f4209c51ea60c50abb13be6bc4c2d35":
+                continue  # Unmodified first release
             raise ValueError(f"检测到不同版本，请先合并 {target}")
     for f in files:
-        seed(dst / f.relative_to(HERE), f.read_text(encoding="utf8"))
+        target = safe(root, dst / f.relative_to(HERE))
+        if target.exists() and target.read_bytes() != f.read_bytes():
+            seed(safe(root, dst / "backup/study.v1.py.txt"), target.read_text(encoding="utf8"))
+            write(target, f.read_text(encoding="utf8"))
+        else:
+            seed(target, f.read_text(encoding="utf8"))
     for folder in (COURSE, PAPER):
         for sub in ("原件", "专题", "记录"):
             safe(root, folder / sub).mkdir(parents=True, exist_ok=True)
@@ -97,6 +104,8 @@ def install(root):
 
 [[LEARNING]] · [[PAPER]]
 """)
+    import intake
+    intake.setup(root)
     scan(root)
 
 
@@ -160,7 +169,12 @@ def scan(root):
         seen = {}
         paths = set()
         issues = []
-        for rel in cfg[mode]:
+        from intake import BOX, BINS
+        extra = Path(BOX) / BINS[0 if mode == "paper" else 1]
+        sources = list(cfg[mode])
+        if (root / extra).is_dir():
+            sources.append(str(extra))
+        for rel in dict.fromkeys(sources):
             src = safe(root, rel)
             if not src.is_dir():
                 issues.append(f"目录不可用：{rel}")
@@ -208,6 +222,11 @@ def scan(root):
             for k in changes:
                 f.write("- "+("版本变化 " if k in before else "新增 ")+k+" · "+after[k][:10]+"\n")
     write(db, json.dumps(after, ensure_ascii=False, indent=2))
+
+
+    if (root / BOX).is_dir():
+        from intake import inspect
+        inspect(root)
 
 
 def refresh(base, label):

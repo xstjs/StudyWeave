@@ -58,3 +58,40 @@ class Study(unittest.TestCase):
             for i in (10,2):
                 z.writestr(f"ppt/slides/slide{i}.xml",f'<a:p xmlns:a="urn:x"><a:t>{i}</a:t></a:p>')
         self.assertEqual(s.pages(p),["2","10"])
+
+    def test_inbox(self):
+        import intake
+        box = self.r / intake.BOX
+        for name in intake.BINS:
+            self.assertTrue((box / name).is_dir())
+        p = box / intake.BINS[0] / '示例.md'
+        p.write_text('第一版')
+        (box / intake.BINS[-1] / '副本.md').write_text('第一版')
+        s.scan(self.r)
+        page = box / '处理清单.md'
+        self.assertIn('同内容', page.read_text())
+        self.assertIn('示例.md', (self.r / s.PAPER / '论文资料索引.md').read_text())
+        note = self.r / '主题.md'
+        note.write_text('原理')
+        a = argparse.Namespace(file=str(p), sha=s.digest(p), status='已读部分',
+                               note=str(note), loc='第二页', reason='还需核对图表')
+        intake.inspect(self.r, a)
+        self.assertIn('待处理（2）', page.read_text())
+        a.status = '已融合'
+        intake.inspect(self.r, a)
+        self.assertIn('已处理（1）', page.read_text())
+        note.unlink()
+        s.scan(self.r)
+        self.assertIn('落点失效', page.read_text())
+        p.write_text('第二版')
+        with self.assertRaises(ValueError):
+            intake.inspect(self.r, a)
+        s.scan(self.r)
+        self.assertIn('版本变化', page.read_text())
+
+    def test_inbox_preserves_notes(self):
+        p = self.r / '00 资料投递/处理清单.md'
+        p.write_text('私人笔记')
+        with self.assertRaises(ValueError):
+            s.scan(self.r)
+        self.assertEqual(p.read_text(), '私人笔记')
