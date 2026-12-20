@@ -61,12 +61,13 @@ class Study(unittest.TestCase):
 
     def test_inbox(self):
         import intake
-        box = self.r / intake.BOX
-        for name in intake.BINS:
-            self.assertTrue((box / name).is_dir())
-        p = box / intake.BINS[0] / '示例.md'
+        box = self.r / 'Inbox'
+        for name in ['Inbox/archive','Paper','Class','Notes','Wiki/Theme','Wiki/Items','Ideas','Outputs']:
+            self.assertTrue((self.r / name).is_dir())
+        p = box / '示例.md'
+        (self.r/'Paper/示例.md').write_text('第一版')
         p.write_text('第一版')
-        (box / intake.BINS[-1] / '副本.md').write_text('第一版')
+        (box / '副本.md').write_text('第一版')
         s.scan(self.r)
         page = box / '处理清单.md'
         self.assertIn('同内容', page.read_text())
@@ -90,8 +91,23 @@ class Study(unittest.TestCase):
         self.assertIn('版本变化', page.read_text())
 
     def test_inbox_preserves_notes(self):
-        p = self.r / '00 资料投递/处理清单.md'
+        p = self.r / 'Inbox/处理清单.md'
         p.write_text('私人笔记')
         with self.assertRaises(ValueError):
             s.scan(self.r)
         self.assertEqual(p.read_text(), '私人笔记')
+
+    def test_three_sources(self):
+        r = self.r
+        (r/'Paper/INDEX.md').write_text('手工问题')
+        (r/'Class/教材.md').write_text('第一章')
+        (r/'Paper/文献.md').write_text('摘要')
+        (r/'Inbox/archive/剪藏.md').write_text('旧资料')
+        s.scan(r)
+        paper = (r/s.PAPER/'论文资料索引.md').read_text()
+        self.assertIn('文献.md', paper)
+        self.assertNotIn('INDEX.md', paper)
+        self.assertNotIn('阅读记录.md', paper)
+        self.assertIn('教材.md', (r/s.COURSE/'课程资料索引.md').read_text())
+        self.assertIn('待处理（0）', (r/'Inbox/处理清单.md').read_text())
+        self.assertEqual((r/'Paper/INDEX.md').read_text(), '手工问题')

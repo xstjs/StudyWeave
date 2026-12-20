@@ -54,18 +54,18 @@ def install(root):
             if x.exists() and not x.read_text(encoding="utf8").startswith(MARK):
                 raise ValueError(f"保留已有文件 {x}")
     files = [HERE / "study.py", HERE / "intake.py", *sorted((HERE / "guides").glob("*.md"))]
-    if len(files) < 6:
+    if len(files) < 7:
         raise ValueError("缺少 guides 规则")
     for f in files:
         target = safe(root, dst / f.relative_to(HERE))
         if target.exists() and target.read_bytes() != f.read_bytes():
-            if f.name == "study.py" and digest(target) == "ec98b55f148f685f09a7c75315c191937f4209c51ea60c50abb13be6bc4c2d35":
+            if digest(target) in ('31c091db59fe375726a604e6c508a5df9e434cb90a5285d5550cd6a3303b58b1', '21751289ff65bba02dad3da8a68baf8e654ff22f25d57c9fa6043e27a591454c', '769180ca902527f119bddbc032864edcecd4de4a8b9216a0d73bcb9fcb701b77', 'daff01cfccf8c5db59c9a15de5a140c675ed8a94e67b802fb5ea38f9c4069dc5', '5c34fee5d548adf438242fb511bae5aeb9d6fd5805cc5de2078b975ea44364ad', '7e94cabe7fd1401bf217b58345b2999b7cb1429ce6efb67c9c99d1923d4b928f') or digest(target) == "ec98b55f148f685f09a7c75315c191937f4209c51ea60c50abb13be6bc4c2d35":
                 continue  # Unmodified first release
             raise ValueError(f"检测到不同版本，请先合并 {target}")
     for f in files:
         target = safe(root, dst / f.relative_to(HERE))
         if target.exists() and target.read_bytes() != f.read_bytes():
-            seed(safe(root, dst / "backup/study.v1.py.txt"), target.read_text(encoding="utf8"))
+            seed(safe(root, dst / "backup" / (f.name + "." + digest(target)[:12] + ".txt")), target.read_text(encoding="utf8"))
             write(target, f.read_text(encoding="utf8"))
         else:
             seed(target, f.read_text(encoding="utf8"))
@@ -88,13 +88,13 @@ def install(root):
 
 ## 课程
 
-把同一门课的讲义放进 `05 课程学习/原件/课程名/`。在 Codex 中打开本库，说“带我学这门课，按先修关系排课，今天从第一节开始，每次只考一道题”。
+把同一门课的讲义放进 `Class/课程名/`。在 Codex 中打开本库，说“带我学这门课，按先修关系排课，今天从第一节开始，每次只考一道题”。
 
 [[课程资料索引]] · [[课程停点]]
 
 ## 论文
 
-把论文放进 `04 文献管理/03 论文研读/原件/`，或在 StudyWeave/sources.json 中加入已有目录。在 Codex 中说“速读这篇论文，告诉我最值得读的图表”。也可以指定精读、专项研读或跨论文调研。
+把论文放进 `Paper/`，或在 StudyWeave/sources.json 中加入已有目录。在 Codex 中说“速读这篇论文，告诉我最值得读的图表”。也可以指定精读、专项研读或跨论文调研。
 
 [[论文资料索引]] · [[论文停点]]
 
@@ -172,6 +172,8 @@ def scan(root):
         from intake import BOX, BINS
         extra = Path(BOX) / BINS[0 if mode == "paper" else 1]
         sources = list(cfg[mode])
+        primary = "Paper" if mode=="paper" else "Class"
+        if (root/primary).is_dir():sources.append(primary)
         if (root / extra).is_dir():
             sources.append(str(extra))
         for rel in dict.fromkeys(sources):
@@ -180,6 +182,7 @@ def scan(root):
                 issues.append(f"目录不可用：{rel}")
                 continue
             for p in src.rglob("*"):
+                if p in (root/"Paper/INDEX.md",root/"Paper/阅读记录.md"):continue
                 if p.is_file() and p.suffix.lower() in TYPES and not p.name.startswith("."):
                     paths.add(safe(root, p))
         lines = []
@@ -224,7 +227,7 @@ def scan(root):
     write(db, json.dumps(after, ensure_ascii=False, indent=2))
 
 
-    if (root / BOX).is_dir():
+    if (root / "Inbox").is_dir():
         from intake import inspect
         inspect(root)
 
