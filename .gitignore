@@ -1,0 +1,14 @@
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/study.py
+!/guides/
+!/guides/COMMON.md
+!/guides/PAPER.md
+!/guides/LEARNING.md
+!/examples/
+!/examples/练习课.md
+!/examples/论文任务.md
+!/tests/
+!/tests/test_study.py
